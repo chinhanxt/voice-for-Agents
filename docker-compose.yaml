@@ -1,0 +1,41 @@
+services:
+  ollama:
+    volumes:
+      - ollama:/root/.ollama
+    container_name: ollama
+    pull_policy: always
+    tty: true
+    restart: unless-stopped
+    image: ollama/ollama:${OLLAMA_DOCKER_TAG-latest}
+    ports:
+      - 11436:11434
+    dns:
+      - 8.8.8.8
+      - 1.1.1.1
+
+  open-webui:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    image: ghcr.io/open-webui/open-webui:${WEBUI_DOCKER_TAG-main}
+    container_name: open-webui
+    network_mode: host
+    volumes:
+      - open-webui:/app/backend/data
+    environment:
+      - 'PORT=3000'
+      - 'OLLAMA_BASE_URL=http://127.0.0.1:11434'
+      - 'WEBUI_SECRET_KEY='
+      - 'DEFAULT_MODELS=gemma2:2b'
+      - 'RAG_EMBEDDING_ENGINE=ollama'
+      - 'RAG_EMBEDDING_MODEL=nomic-embed-text'
+      - 'RAG_OLLAMA_BASE_URL=http://127.0.0.1:11434'
+      - 'ENABLE_API_KEYS=True'
+    restart: unless-stopped
+    dns:
+      - 8.8.8.8
+      - 1.1.1.1
+
+volumes:
+  ollama: {}
+  open-webui: {}

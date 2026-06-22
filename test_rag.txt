@@ -1,0 +1,3 @@
+Dự án Open WebUI và Ollama đang được cài đặt thành công.
+Mã bí mật để thử nghiệm RAG là: 998877.
+Hôm nay là một ngày tuyệt vời để học lập trình AI.

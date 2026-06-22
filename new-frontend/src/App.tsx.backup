@@ -1,0 +1,616 @@
+import { useState, useEffect, useRef } from 'react'
+import ReactMarkdown from 'react-markdown'
+import remarkGfm from 'remark-gfm'
+import { useAudioRecorder } from './hooks/useAudioRecorder'
+import { useAudioPlayer } from './hooks/useAudioPlayer'
+import { transcribeAudioServer, synthesizeSpeech, checkAudioConfig } from './services/audioService'
+
+type MessageRole = 'user' | 'assistant' | 'system'
+
+interface ChatMessage {
+  role: MessageRole;
+  content: string;
+}
+
+interface KnowledgeSource {
+  id: string;
+  name: string;
+  type: 'file' | 'collection';
+}
+
+// Avatar states: idle -> listening -> thinking -> speaking -> idle
+type AvatarState = 'idle' | 'listening' | 'thinking' | 'speaking'
+
+function App() {
+  const [inputText, setInputText] = useState('')
+  const [messages, setMessages] = useState<ChatMessage[]>([])
+  const [currentResponse, setCurrentResponse] = useState<string>('')
+  const [status, setStatus] = useState<AvatarState>('idle')
+  const [stats, setStats] = useState<{ model: string; duration?: string; tokens?: number } | null>(null)
+  const [showTooltip, setShowTooltip] = useState(false)
+  const [sources, setSources] = useState<KnowledgeSource[]>([])
+  const [selectedSourceIds, setSelectedSourceIds] = useState<string[]>([])
+  const [systemPrompt, setSystemPrompt] = useState<string>('')
+
+  const subtitleRef = useRef<HTMLDivElement>(null)
+
+  // Audio hooks
+  const audioRecorder = useAudioRecorder()
+  const audioPlayer = useAudioPlayer({
+    onPlay: () => setStatus('speaking'),
+    onEnd: () => setStatus('idle'),
+    onError: (error) => console.error('TTS playback error:', error)
+  })
+
+  // Auto-scroll response caption into view if it gets long
+  useEffect(() => {
+    if (subtitleRef.current) {
+      subtitleRef.current.scrollTop = subtitleRef.current.scrollHeight
+    }
+  }, [currentResponse])
+
+  // Load available knowledge sources, system prompt, and audio config from Open WebUI
+  useEffect(() => {
+    const init = async () => {
+      const apiKey = import.meta.env.VITE_OPEN_WEBUI_API_KEY || 'sk-a7e8c3b4f5a6b7c8d9e0f1a2b3c4d5e6f'
+      const apiBaseUrl = import.meta.env.VITE_OPEN_WEBUI_API_BASE_URL || 'http://localhost:3000/api'
+
+      // Check audio config
+      try {
+        const config = await checkAudioConfig()
+        console.log('Audio config:', config)
+      } catch (error) {
+        console.error('Không thể kiểm tra audio config:', error)
+      }
+
+      // Fetch system prompt
+      try {
+        const settingsResponse = await fetch(`${apiBaseUrl}/v1/users/user/settings`, {
+          headers: { 'Authorization': `Bearer ${apiKey}` }
+        })
+        if (settingsResponse.ok) {
+          const settingsData = await settingsResponse.json()
+          if (settingsData?.ui?.system) {
+            setSystemPrompt(settingsData.ui.system)
+            console.log('Đã tải system prompt từ cấu hình:', settingsData.ui.system)
+          }
+        }
+      } catch (error) {
+        console.error('Không thể tải system prompt từ user settings:', error)
+      }
+
+      // Fetch collections (Knowledge)
+      try {
+        const kbResponse = await fetch(`${apiBaseUrl}/v1/knowledge/`, {
+          headers: { 'Authorization': `Bearer ${apiKey}` }
+        })
+        const kbData = await kbResponse.json()
+        const kbList = (kbData.items || []).map((item: any) => ({
+          id: item.id,
+          name: item.name,
+          type: 'collection' as const
+        }))
+
+        setSources(kbList)
+
+        // Auto-select "test" collection if present
+        const autoSelect = kbList.filter((s: any) => s.name === 'test').map((s: any) => s.id)
+        if (autoSelect.length > 0) {
+          setSelectedSourceIds(autoSelect)
+        }
+      } catch (error) {
+        console.error('Không thể tải các nguồn tri thức RAG:', error)
+      }
+    }
+    init()
+  }, [])
+
+  /**
+   * Voice Input Handler - Browser Web Speech Recognition
+   *
+   * Sử dụng browser Web Speech API vì server STT endpoint chưa có
+   */
+  const [recognition, setRecognition] = useState<any>(null)
+  const [isListening, setIsListening] = useState(false)
+
+  // Setup Web Speech Recognition
+  useEffect(() => {
+    const SpeechRecognition = (window as any).SpeechRecognition || (window as any).webkitSpeechRecognition
+    if (!SpeechRecognition) {
+      console.warn('Browser không hỗ trợ Web Speech Recognition')
+      return
+    }
+
+    const rec = new SpeechRecognition()
+    rec.continuous = false
+    rec.lang = 'vi-VN' // Tiếng Việt
+    rec.interimResults = false
+    rec.maxAlternatives = 1
+
+    rec.onstart = () => {
+      setIsListening(true)
+      setStatus('listening')
+      console.log('Đã bắt đầu lắng nghe...')
+    }
+
+    rec.onresult = async (event: any) => {
+      const transcript = event.results[0][0].transcript
+      console.log('Nhận diện được:', transcript)
+
+      if (transcript && transcript.trim()) {
+        // Điền text vào input
+        setInputText(transcript)
+
+        // Tự động gửi message
+        setStatus('thinking')
+        await sendMessage(transcript)
+      } else {
+        setCurrentResponse('Mình chưa nghe rõ, bạn nói lại nhé.')
+        setStatus('idle')
+      }
+    }
+
+    rec.onerror = (event: any) => {
+      console.error('Lỗi nhận diện giọng nói:', event.error)
+      setIsListening(false)
+      setStatus('idle')
+
+      if (event.error === 'no-speech') {
+        setCurrentResponse('Mình chưa nghe thấy gì, bạn nói lại nhé.')
+      } else if (event.error === 'not-allowed') {
+        alert('Bạn đã từ chối quyền truy cập microphone. Vui lòng cho phép trong cài đặt trình duyệt.')
+      }
+    }
+
+    rec.onend = () => {
+      setIsListening(false)
+      // Không set idle ở đây vì có thể đang chuyển sang thinking
+      console.log('Đã dừng lắng nghe')
+    }
+
+    setRecognition(rec)
+  }, [])
+
+  const handleVoiceInput = () => {
+    if (!recognition) {
+      alert('Trình duyệt của bạn không hỗ trợ nhận diện giọng nói. Vui lòng dùng Chrome hoặc Edge.')
+      return
+    }
+
+    if (isListening) {
+      // Đang lắng nghe -> Dừng
+      recognition.stop()
+    } else {
+      // Bắt đầu lắng nghe
+      try {
+        recognition.start()
+      } catch (error: any) {
+        console.error('Lỗi khi bắt đầu recognition:', error)
+        // Nếu đang chạy, stop rồi start lại
+        if (error.name === 'InvalidStateError') {
+          recognition.stop()
+          setTimeout(() => recognition.start(), 100)
+        }
+      }
+    }
+  }
+
+  /**
+   * Send message to AI and handle TTS response
+   */
+  const sendMessage = async (messageText: string) => {
+    if (!messageText.trim()) return
+
+    // Add user message to history
+    const updatedMessages = [...messages, { role: 'user' as MessageRole, content: messageText.trim() }]
+    setMessages(updatedMessages)
+
+    setStatus('thinking')
+    setCurrentResponse('')
+    setStats(null)
+
+    const apiKey = import.meta.env.VITE_OPEN_WEBUI_API_KEY || 'sk-a7e8c3b4f5a6b7c8d9e0f1a2b3c4d5e6f'
+    const apiBaseUrl = import.meta.env.VITE_OPEN_WEBUI_API_BASE_URL || 'http://localhost:3000/api'
+    const endpoint = `${apiBaseUrl}/chat/completions`
+
+    // Map selected source IDs to files structure required by backend
+    const payloadFiles = selectedSourceIds.map(id => {
+      const src = sources.find(s => s.id === id)
+      return {
+        id: id,
+        type: src?.type || 'file'
+      }
+    })
+
+    // Build request payload messages, prepending the system prompt if present
+    const requestMessages = [...updatedMessages]
+    if (systemPrompt) {
+      const hasSystem = requestMessages.some(m => m.role === 'system')
+      if (!hasSystem) {
+        requestMessages.unshift({ role: 'system', content: systemPrompt })
+      }
+    }
+
+    try {
+      const response = await fetch(endpoint, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'Authorization': `Bearer ${apiKey}`,
+        },
+        body: JSON.stringify({
+          model: 'gemma2:2b',
+          messages: requestMessages,
+          stream: true,
+          files: payloadFiles.length > 0 ? payloadFiles : undefined
+        })
+      })
+
+      if (!response.ok) {
+        throw new Error(`API error: ${response.status} ${response.statusText}`)
+      }
+
+      const reader = response.body?.getReader()
+      const decoder = new TextDecoder('utf-8')
+      let done = false
+      let fullText = ''
+      let buffer = ''
+
+      if (!reader) {
+        throw new Error('Không thể khởi tạo luồng đọc dữ liệu (stream reader)')
+      }
+
+      // Stream response từ AI
+      while (!done) {
+        const { value, done: readerDone } = await reader.read()
+        done = readerDone
+        if (value) {
+          buffer += decoder.decode(value, { stream: !done })
+          const lines = buffer.split('\n')
+          buffer = lines.pop() || ''
+
+          for (const line of lines) {
+            const cleanLine = line.trim()
+            if (!cleanLine || !cleanLine.startsWith('data:')) continue
+
+            const dataStr = cleanLine.slice(5).trim()
+            if (dataStr === '[DONE]') continue
+
+            try {
+              const parsed = JSON.parse(dataStr)
+              const content = parsed.choices[0]?.delta?.content || ''
+              fullText += content
+              setCurrentResponse(fullText)
+
+              if (parsed.usage) {
+                setStats({
+                  model: parsed.model || 'gemma2:2b',
+                  tokens: parsed.usage.total_tokens,
+                })
+              }
+            } catch (e) {
+              // Parse error, ignore incomplete JSON
+            }
+          }
+        }
+      }
+
+      // Add assistant response to history
+      setMessages(prev => [...prev, { role: 'assistant', content: fullText }])
+
+      // TTS: Đọc response thành giọng nói
+      try {
+        const { audio, isBrowser } = await synthesizeSpeech(fullText, true)
+
+        if (audio) {
+          // Server TTS - play audio blob
+          await audioPlayer.playAudio(audio)
+        } else if (isBrowser) {
+          // Browser TTS - already playing via Web Speech API
+          setStatus('speaking')
+          // Browser TTS sẽ tự chuyển về idle khi xong (không có event callback)
+          // Workaround: estimate thời gian đọc
+          const estimatedDuration = (fullText.length / 10) * 1000 // ~10 chars/giây
+          setTimeout(() => setStatus('idle'), estimatedDuration)
+        }
+      } catch (ttsError) {
+        console.error('Lỗi TTS:', ttsError)
+        // TTS lỗi không ảnh hưởng text response
+        setStatus('idle')
+      }
+
+    } catch (error: any) {
+      console.error(error)
+      setCurrentResponse(`Lỗi kết nối: ${error.message || 'Không thể liên lạc với Open WebUI. Hãy chắc chắn Open WebUI đang chạy ở cổng 3000.'}`)
+      setStatus('idle')
+    }
+  }
+
+  const handleSend = async (e: React.FormEvent) => {
+    e.preventDefault()
+    if (!inputText.trim() || status === 'thinking' || status === 'speaking') return
+
+    const userMessage = inputText.trim()
+    setInputText('')
+
+    await sendMessage(userMessage)
+  }
+
+  return (
+    <div className="relative min-h-screen bg-slate-950 flex flex-col justify-between overflow-hidden p-6 select-none">
+      
+      {/* Background neon ambient glows */}
+      <div className="absolute top-[-10%] left-[-10%] w-[50%] h-[50%] rounded-full bg-indigo-900/20 blur-[120px] pointer-events-none" />
+      <div className="absolute bottom-[-10%] right-[-10%] w-[50%] h-[50%] rounded-full bg-fuchsia-900/10 blur-[120px] pointer-events-none" />
+      <div className="absolute top-[40%] left-[50%] -translate-x-1/2 w-[30%] h-[30%] rounded-full bg-cyan-900/10 blur-[100px] pointer-events-none" />
+
+      {/* Header Info */}
+      <header className="w-full flex justify-between items-center z-10">
+        <div className="flex items-center gap-2">
+          <div className="w-2.5 h-2.5 rounded-full bg-emerald-500 animate-pulse" />
+          <span className="text-xs font-mono text-slate-400 tracking-wider">PORTAL CONNECTED</span>
+        </div>
+        <div className="flex items-center gap-3">
+          <span className="text-xs font-mono text-slate-500">MODEL: gemma2:2b</span>
+          <div className="px-2 py-0.5 rounded bg-slate-800 border border-slate-700 text-[10px] font-mono text-cyan-400">
+            LOCAL
+          </div>
+        </div>
+      </header>
+
+      {/* Center Sphere Area */}
+      <main className="flex-1 flex flex-col items-center justify-center gap-8 my-4 z-10">
+        
+        {/* Core AI Interface */}
+        <div className="relative w-72 h-72 flex items-center justify-center">
+          
+          {/* Ambient outer glow */}
+          <div className={`absolute inset-4 rounded-full bg-gradient-to-tr from-violet-600 via-fuchsia-500 to-cyan-400 blur-2xl transition-opacity duration-1000 ${
+            status === 'listening' ? 'opacity-40 animate-pulse' :
+            status === 'thinking' ? 'opacity-50 animate-pulse' :
+            status === 'speaking' ? 'opacity-60 blur-3xl' : 'opacity-25'
+          }`} />
+
+          {/* Rotating dashboard elements */}
+          <div className={`absolute w-64 h-64 rounded-full border border-dashed border-violet-500/20 ${status !== 'idle' ? 'animate-spin-slow' : ''}`} />
+          <div className={`absolute w-56 h-56 rounded-full border border-cyan-500/10 ${status !== 'idle' ? 'animate-spin-slow [animation-direction:reverse]' : ''}`} />
+
+          {/* Sound waves rings when speaking or listening */}
+          {(status === 'speaking' || status === 'listening') && (
+            <>
+              <div className="absolute w-52 h-52 rounded-full border border-cyan-400/30 animate-ping opacity-75" />
+              <div className="absolute w-44 h-44 rounded-full border border-fuchsia-400/20 animate-ping [animation-delay:0.5s] opacity-50" />
+            </>
+          )}
+
+          {/* Central Sphere */}
+          <div className={`w-36 h-36 rounded-full bg-gradient-to-br from-violet-500 via-purple-600 to-cyan-400 flex items-center justify-center shadow-2xl animate-float transition-all duration-500 cursor-pointer ${
+            status === 'listening' ? 'from-green-400 via-emerald-500 to-teal-400 shadow-[0_0_40px_10px_rgba(34,197,94,0.4)] scale-95' :
+            status === 'thinking' ? 'from-amber-400 via-orange-500 to-rose-500 shadow-[0_0_40px_10px_rgba(249,115,22,0.4)] scale-95' :
+            status === 'speaking' ? 'from-cyan-400 via-violet-500 to-fuchsia-400 shadow-[0_0_50px_15px_rgba(168,85,247,0.5)] scale-105' :
+            'hover:shadow-[0_0_30px_5px_rgba(139,92,246,0.3)]'
+          }`}>
+            {/* Glossy overlay effect */}
+            <div className="absolute inset-1 rounded-full bg-gradient-to-b from-white/15 to-transparent opacity-60 pointer-events-none" />
+            
+            {/* Sphere core status graphic */}
+            <div className="w-16 h-16 rounded-full bg-slate-950/80 backdrop-blur-sm flex items-center justify-center border border-white/5">
+              {status === 'listening' ? (
+                <div className="flex items-center gap-0.5 h-6">
+                  {/* Volume bars - pulse theo volume thực tế từ mic */}
+                  {[0, 1, 2, 3, 4].map((i) => {
+                    const barHeight = Math.max(2, Math.min(6, (audioRecorder.state.volume / 20) + 2))
+                    return (
+                      <div
+                        key={i}
+                        className="w-0.75 bg-emerald-400 rounded-full transition-all duration-100"
+                        style={{
+                          height: `${barHeight * (1 + Math.sin(Date.now() / 200 + i) * 0.3)}px`,
+                        }}
+                      />
+                    )
+                  })}
+                </div>
+              ) : status === 'thinking' ? (
+                <div className="flex gap-1.5 justify-center items-center">
+                  <span className="w-2 h-2 rounded-full bg-amber-400 animate-bounce" style={{ animationDelay: '0ms' }} />
+                  <span className="w-2 h-2 rounded-full bg-orange-400 animate-bounce" style={{ animationDelay: '150ms' }} />
+                  <span className="w-2 h-2 rounded-full bg-rose-400 animate-bounce" style={{ animationDelay: '300ms' }} />
+                </div>
+              ) : status === 'speaking' ? (
+                <div className="flex items-center gap-0.5 h-6">
+                  <div className="w-0.75 bg-cyan-400 h-3 rounded-full animate-[pulse_0.8s_ease-in-out_infinite]" style={{ animationDelay: '0ms' }} />
+                  <div className="w-0.75 bg-cyan-300 h-5 rounded-full animate-[pulse_0.8s_ease-in-out_infinite]" style={{ animationDelay: '100ms' }} />
+                  <div className="w-0.75 bg-violet-400 h-6 rounded-full animate-[pulse_0.8s_ease-in-out_infinite]" style={{ animationDelay: '200ms' }} />
+                  <div className="w-0.75 bg-fuchsia-400 h-4 rounded-full animate-[pulse_0.8s_ease-in-out_infinite]" style={{ animationDelay: '300ms' }} />
+                  <div className="w-0.75 bg-cyan-400 h-2 rounded-full animate-[pulse_0.8s_ease-in-out_infinite]" style={{ animationDelay: '400ms' }} />
+                </div>
+              ) : (
+                <div className="w-4 h-4 rounded-full border-2 border-violet-400/50 bg-transparent animate-pulse" />
+              )}
+            </div>
+          </div>
+        </div>
+
+        {/* Caption Subtitle display */}
+        <div className="w-full max-w-2xl px-4 flex flex-col items-center">
+          <div 
+            ref={subtitleRef}
+            data-testid="response-container"
+            className={`w-full min-h-[140px] max-h-[220px] overflow-y-auto bg-slate-900/40 backdrop-blur-md border border-slate-800/80 rounded-2xl p-6 shadow-xl relative flex flex-col scrollbar-thin scrollbar-thumb-slate-800 ${
+              currentResponse ? 'justify-start items-start text-left' : 'justify-center items-center text-center'
+            }`}
+          >
+            {status === 'listening' && !currentResponse && (
+              <span className="text-emerald-400 font-mono text-sm tracking-wide animate-pulse">
+                Đang lắng nghe... {audioRecorder.state.recordingTime > 0 && `(${audioRecorder.state.recordingTime}s)`}
+              </span>
+            )}
+
+            {status === 'thinking' && !currentResponse && (
+              <span className="text-slate-400 font-mono text-sm tracking-wide animate-pulse">
+                Gemma đang xử lý yêu cầu...
+              </span>
+            )}
+
+            {!currentResponse && status === 'idle' && (
+              <span className="text-slate-500 text-sm italic tracking-wide max-w-md">
+                "Tôi đã sẵn sàng. Hãy đặt câu hỏi bằng cách gõ hoặc nhấn mic để nói."
+              </span>
+            )}
+
+            {currentResponse && (
+              <div className={`text-left w-full prose prose-invert select-text transition-opacity duration-300 text-slate-200`}>
+                <ReactMarkdown 
+                  remarkPlugins={[remarkGfm]}
+                  components={{
+                    p: ({ node, ...props }) => <p className="mb-2 last:mb-0 text-base leading-relaxed text-slate-300" {...props} />,
+                    a: ({ node, ...props }) => <a className="text-cyan-400 hover:text-cyan-300 underline underline-offset-4" target="_blank" rel="noopener noreferrer" {...props} />,
+                    strong: ({ node, ...props }) => <strong className="font-semibold text-white" {...props} />,
+                    code: ({ node, className, children, ...props }) => {
+                      const match = /language-(\w+)/.exec(className || '')
+                      return !match ? (
+                        <code className="bg-slate-800/80 px-1.5 py-0.5 rounded text-cyan-400 font-mono text-sm" {...props}>
+                          {children}
+                        </code>
+                      ) : (
+                        <pre className="bg-slate-950 p-4 rounded-xl border border-slate-800/80 text-cyan-300 font-mono text-sm overflow-x-auto my-3 text-left">
+                          <code className={className} {...props}>
+                            {children}
+                          </code>
+                        </pre>
+                      )
+                    },
+                    ul: ({ node, ...props }) => <ul className="list-disc pl-5 mb-2 space-y-1" {...props} />,
+                    ol: ({ node, ...props }) => <ol className="list-decimal pl-5 mb-2 space-y-1" {...props} />,
+                    li: ({ node, ...props }) => <li className="text-slate-350 text-base" {...props} />,
+                    h1: ({ node, ...props }) => <h1 className="text-xl font-bold text-white mt-4 mb-2 first:mt-0" {...props} />,
+                    h2: ({ node, ...props }) => <h2 className="text-lg font-bold text-white mt-3 mb-2 first:mt-0" {...props} />,
+                    h3: ({ node, ...props }) => <h3 className="text-base font-bold text-slate-100 mt-2 mb-1 first:mt-0" {...props} />,
+                    blockquote: ({ node, ...props }) => <blockquote className="border-l-4 border-cyan-500 pl-4 italic text-slate-400 my-2" {...props} />,
+                    table: ({ node, ...props }) => <table className="min-w-full divide-y divide-slate-800 my-4 border border-slate-800 rounded-lg overflow-hidden" {...props} />,
+                    th: ({ node, ...props }) => <th className="px-4 py-2 bg-slate-900 text-left text-xs font-mono font-semibold text-slate-300 uppercase tracking-wider" {...props} />,
+                    td: ({ node, ...props }) => <td className="px-4 py-2 text-sm text-slate-350 border-t border-slate-800" {...props} />,
+                  }}
+                >
+                  {currentResponse}
+                </ReactMarkdown>
+              </div>
+            )}
+          </div>
+
+          {/* Quick Stats underneath caption */}
+          {stats && (
+            <div className="mt-2 flex gap-4 text-[10px] font-mono text-slate-500">
+              <span>MODEL: {stats.model}</span>
+              <span>TOKENS: {stats.tokens}</span>
+            </div>
+          )}
+        </div>
+      </main>
+
+      {/* Input Chat Panel */}
+      <footer className="w-full max-w-3xl mx-auto z-10 pb-4">
+        {/* Knowledge Sources / RAG files */}
+        {sources.length > 0 && (
+          <div className="flex flex-col gap-1.5 mb-3 px-2">
+            <span className="text-[10px] font-mono text-slate-500 tracking-wider uppercase">TÀI LIỆU RAG ĐÃ KẾT NỐI:</span>
+            <div className="flex flex-wrap gap-2 max-h-24 overflow-y-auto scrollbar-thin scrollbar-thumb-slate-800">
+              {sources.map((src) => {
+                const isSelected = selectedSourceIds.includes(src.id);
+                return (
+                  <button
+                    key={src.id}
+                    type="button"
+                    onClick={() => {
+                      if (isSelected) {
+                        setSelectedSourceIds(selectedSourceIds.filter(id => id !== src.id));
+                      } else {
+                        setSelectedSourceIds([...selectedSourceIds, src.id]);
+                      }
+                    }}
+                    className={`flex items-center px-3 py-1 rounded-full text-xs font-mono border transition-all duration-350 cursor-pointer ${
+                      isSelected
+                        ? 'bg-cyan-500/10 text-cyan-400 border-cyan-500/40 shadow-[0_0_12px_rgba(6,182,212,0.2)]'
+                        : 'bg-slate-900/40 text-slate-400 border-slate-800/80 hover:border-slate-700/80 hover:text-slate-300'
+                    }`}
+                  >
+                    {src.type === 'collection' ? (
+                      <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth={1.5} stroke="currentColor" className="w-3.5 h-3.5 mr-1.5 text-cyan-400">
+                        <path strokeLinecap="round" strokeLinejoin="round" d="M20.25 6.375c0 2.278-3.694 4.125-8.25 4.125S3.75 8.653 3.75 6.375m16.5 0c0-2.278-3.694-4.125-8.25-4.125S3.75 4.097 3.75 6.375m16.5 0v11.25c0 2.278-3.694 4.125-8.25 4.125s-8.25-1.847-8.25-4.125V6.375m16.5 0v3.75m-16.5-3.75v3.75m16.5 0c0 2.278-3.694 4.125-8.25 4.125s-8.25-1.847-8.25-4.125M20.25 10.125v3.75m-16.5-3.75v3.75" />
+                      </svg>
+                    ) : (
+                      <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth={1.5} stroke="currentColor" className="w-3.5 h-3.5 mr-1.5 text-teal-400">
+                        <path strokeLinecap="round" strokeLinejoin="round" d="M19.5 14.25v-2.625a3.375 3.375 0 0 0-3.375-3.375h-1.5A1.125 1.125 0 0 1 13.5 7.125v-1.5a3.375 3.375 0 0 0-3.375-3.375H8.25m0 12.75h7.5m-7.5 3H12M10.5 2.25H5.625c-.621 0-1.125.504-1.125 1.125v17.25c0 .621.504 1.125 1.125 1.125h12.75c.621 0 1.125-.504 1.125-1.125V11.25a9 9 0 0 0-9-9Z" />
+                      </svg>
+                    )}
+                    {src.name}
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+        )}
+        <form onSubmit={handleSend} className="relative flex items-center bg-slate-900/60 backdrop-blur-lg border border-slate-800/80 rounded-2xl p-2 shadow-2xl transition-all hover:border-slate-700/80 focus-within:border-violet-500/50 focus-within:ring-1 focus-within:ring-violet-500/20">
+          
+          {/* Mic button */}
+          <div className="relative">
+            <button
+              type="button"
+              onClick={handleVoiceInput}
+              onMouseEnter={() => setShowTooltip(true)}
+              onMouseLeave={() => setShowTooltip(false)}
+              disabled={status === 'thinking' || status === 'speaking'}
+              className={`p-3 rounded-xl transition-all duration-300 disabled:opacity-50 disabled:cursor-not-allowed ${
+                audioRecorder.state.isRecording
+                  ? 'bg-red-500/10 text-red-400 hover:bg-red-500/20 animate-pulse'
+                  : 'text-slate-400 hover:text-slate-200 hover:bg-slate-800'
+              }`}
+            >
+              <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth={1.5} stroke="currentColor" className="w-6 h-6">
+                <path strokeLinecap="round" strokeLinejoin="round" d="M12 18.75a6 6 0 0 0 6-6v-1.5m-6 7.5a6 6 0 0 1-6-6v-1.5m6 7.5v3.75m-3.75 0h7.5M12 15.75a3 3 0 0 1-3-3V4.5a3 3 0 1 1 6 0v8.25a3 3 0 0 1-3 3Z" />
+              </svg>
+            </button>
+
+            {/* Tooltip */}
+            {showTooltip && (
+              <div className="absolute bottom-full left-1/2 -translate-x-1/2 mb-3 px-3 py-1.5 bg-slate-850 border border-slate-700 text-xs text-slate-200 rounded-lg whitespace-nowrap shadow-xl z-50 pointer-events-none">
+                {audioRecorder.state.isRecording
+                  ? 'Nhấp để dừng ghi âm'
+                  : audioRecorder.state.error
+                  ? audioRecorder.state.error
+                  : 'Nhấp để nói (Server STT)'}
+                <div className="absolute top-full left-1/2 -translate-x-1/2 -mt-1 border-[6px] border-transparent border-t-slate-850" />
+              </div>
+            )}
+          </div>
+
+          {/* Text input */}
+          <input
+            type="text"
+            value={inputText}
+            onChange={(e) => setInputText(e.target.value)}
+            disabled={status === 'thinking' || status === 'speaking' || status === 'listening'}
+            placeholder="Đặt câu hỏi cho trợ lý ảo..."
+            data-testid="chat-input"
+            className="flex-1 bg-transparent px-4 py-3 text-slate-100 text-sm md:text-base placeholder-slate-500 outline-none disabled:opacity-50"
+          />
+
+          {/* Submit button */}
+          <button
+            type="submit"
+            disabled={!inputText.trim() || status === 'thinking' || status === 'speaking' || status === 'listening'}
+            data-testid="chat-submit"
+            className="p-3 rounded-xl bg-violet-600 hover:bg-violet-500 text-white transition-all shadow-lg hover:shadow-violet-600/20 disabled:bg-slate-800 disabled:text-slate-600 disabled:shadow-none disabled:cursor-not-allowed"
+          >
+            <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth={2} stroke="currentColor" className="w-5 h-5">
+              <path strokeLinecap="round" strokeLinejoin="round" d="M6 12 3.269 3.125A59.769 59.769 0 0 1 21.485 12 59.768 59.768 0 0 1 3.27 20.875L5.999 12Zm0 0h7.5" />
+            </svg>
+          </button>
+        </form>
+      </footer>
+    </div>
+  )
+}
+
+export default App

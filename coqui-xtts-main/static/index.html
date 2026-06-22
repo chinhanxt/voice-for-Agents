@@ -1,0 +1,461 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Coqui XTTS Control Panel</title>
+    <!-- Fonts -->
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=Playfair+Display:ital,wght@0,400;0,600;0,700;1,400&display=swap" rel="stylesheet">
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    colors: {
+                        terracotta: {
+                            50: '#FDF7F4',
+                            100: '#FBECE5',
+                            200: '#F7D9CA',
+                            500: '#C4612F',
+                            600: '#A84E22',
+                            700: '#8A3E1A',
+                        },
+                        cream: {
+                            50: '#FDFDFB',
+                            100: '#F7F4EF',
+                            200: '#E7E1D7',
+                            300: '#D7CEBF',
+                        },
+                        dark: {
+                            800: '#1F2421',
+                            900: '#111412',
+                        }
+                    },
+                    fontFamily: {
+                        serif: ['Playfair Display', 'Georgia', 'serif'],
+                        sans: ['Inter', 'sans-serif'],
+                    }
+                }
+            }
+        }
+    </script>
+    <!-- Custom Style overrides -->
+    <link rel="stylesheet" href="/css/style.css">
+</head>
+<body class="bg-[#F7F4EF] min-h-screen pb-12">
+    <!-- Navigation / Header -->
+    <header class="border-b border-[#E7E1D7] bg-white sticky top-0 z-30 shadow-sm backdrop-blur-md bg-white/95">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between">
+            <div class="flex items-center space-x-3">
+                <!-- App Logo -->
+                <div class="bg-terracotta-500 p-2 rounded-lg text-white">
+                    <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 11a7 7 0 01-7 7m0 0a7 7 0 01-7-7m7 7v4m0 0H8m4 0h4m-4-8a3 3 0 01-3-3V5a3 3 0 116 0v6a3 3 0 01-3 3z"></path>
+                    </svg>
+                </div>
+                <div>
+                    <h1 class="text-xl font-bold tracking-tight text-dark-800">
+                        Coqui <span class="italic text-terracotta-500 font-serif">XTTS</span> Panel
+                    </h1>
+                </div>
+            </div>
+            
+            <!-- Quick Status Badge -->
+            <div class="flex items-center space-x-3">
+                <div id="service-status-badge" class="inline-flex items-center px-3 py-1 rounded-full text-xs font-semibold bg-gray-100 text-gray-500 transition-colors duration-300">
+                    <span class="w-2 h-2 rounded-full bg-gray-400 mr-2" id="status-dot"></span>
+                    <span id="status-text">Đang kiểm tra...</span>
+                </div>
+                
+                <div id="device-badge" class="hidden md:inline-flex items-center px-3 py-1 rounded-full text-xs font-semibold bg-cream-200 text-dark-800">
+                    <span class="mr-1">Device:</span>
+                    <span id="device-text" class="font-bold">CPU</span>
+                </div>
+            </div>
+        </div>
+    </header>
+
+    <!-- Main Container -->
+    <main class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 mt-8">
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-8">
+            
+            <!-- Left Side: Test Synthesis Form (lg:span-5 hoặc span-6) -->
+            <section class="lg:col-span-6 space-y-6">
+                <div class="bg-white rounded-2xl p-6 shadow-sm border border-[#E7E1D7] premium-card">
+                    <div class="flex items-center justify-between mb-4 pb-2 border-b border-cream-100">
+                        <h2 class="text-2xl font-serif text-dark-800 font-semibold">Cấu hình Speech Synthesis</h2>
+                        <span class="text-xs text-gray-400 uppercase tracking-widest">Inference</span>
+                    </div>
+
+                    <!-- Synthesis parameters form -->
+                    <div class="space-y-4">
+                        <!-- Text Input -->
+                        <div>
+                            <label for="text-input" class="block text-sm font-semibold text-dark-800 mb-1">Nội dung văn bản (tiếng Việt/hỗ trợ đa ngôn ngữ)</label>
+                            <div class="relative">
+                                <textarea id="text-input" rows="5" 
+                                    class="w-full rounded-xl border border-cream-200 p-3 text-sm focus:outline-none focus:ring-2 focus:ring-terracotta-500 focus:border-transparent resize-none text-dark-800"
+                                    placeholder="Nhập đoạn văn bản bạn muốn chuyển đổi thành giọng nói tại đây..."></textarea>
+                                <div class="absolute bottom-2 right-3 text-xs text-gray-400" id="char-counter">
+                                    0 / 1000
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Speaker Dropdown and Speed -->
+                        <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                            <!-- Speaker Selection -->
+                            <div>
+                                <label for="speaker-select" class="block text-sm font-semibold text-dark-800 mb-1">Giọng nói tham chiếu</label>
+                                <div class="flex space-x-2">
+                                    <div class="relative flex-grow">
+                                        <select id="speaker-select" class="w-full rounded-xl border border-cream-200 p-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-terracotta-500 focus:border-transparent text-dark-800 appearance-none bg-white">
+                                            <option value="">Đang tải danh sách giọng...</option>
+                                        </select>
+                                        <div class="pointer-events-none absolute inset-y-0 right-0 flex items-center px-2 text-gray-400">
+                                            <svg class="fill-current h-4 w-4" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20">
+                                                <path d="M9.293 12.95l.707.707L15.657 8l-1.414-1.414L10 10.828 5.757 6.586 4.343 8z"/>
+                                            </svg>
+                                        </div>
+                                    </div>
+                                    <button id="btn-play-speaker-preview" class="p-2.5 bg-cream-100 hover:bg-cream-200 text-dark-800 rounded-xl transition-colors duration-200 border border-cream-200 flex items-center justify-center" title="Nghe thử giọng tham chiếu">
+                                        <!-- Play SVG -->
+                                        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" id="preview-btn-icon">
+                                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M14.752 11.168l-3.197-2.132A1 1 0 0010 9.87v4.263a1 1 0 001.555.832l3.197-2.132a1 1 0 000-1.664z"></path>
+                                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 12a9 9 0 11-18 0 9 9 0 0118 0z"></path>
+                                        </svg>
+                                    </button>
+                                </div>
+                            </div>
+
+                            <!-- Language Dropdown -->
+                            <div>
+                                <label for="language-select" class="block text-sm font-semibold text-dark-800 mb-1">Ngôn ngữ</label>
+                                <div class="relative">
+                                    <select id="language-select" class="w-full rounded-xl border border-cream-200 p-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-terracotta-500 focus:border-transparent text-dark-800 appearance-none bg-white">
+                                        <option value="vi" selected>Vietnamese (vi)</option>
+                                        <option value="en">English (en)</option>
+                                        <option value="zh-cn">Chinese (zh-cn)</option>
+                                        <option value="ko">Korean (ko)</option>
+                                        <option value="ja">Japanese (ja)</option>
+                                        <option value="de">German (de)</option>
+                                        <option value="fr">French (fr)</option>
+                                        <option value="es">Spanish (es)</option>
+                                        <option value="it">Italian (it)</option>
+                                        <option value="pt">Portuguese (pt)</option>
+                                        <option value="tr">Turkish (tr)</option>
+                                        <option value="ru">Russian (ru)</option>
+                                        <option value="nl">Dutch (nl)</option>
+                                    </select>
+                                    <div class="pointer-events-none absolute inset-y-0 right-0 flex items-center px-2 text-gray-400">
+                                        <svg class="fill-current h-4 w-4" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20">
+                                            <path d="M9.293 12.95l.707.707L15.657 8l-1.414-1.414L10 10.828 5.757 6.586 4.343 8z"/>
+                                        </svg>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Speed Slider & Format -->
+                        <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                            <!-- Speed Slider -->
+                            <div>
+                                <div class="flex justify-between items-center mb-1">
+                                    <label for="speed-slider" class="text-sm font-semibold text-dark-800">Tốc độ phát</label>
+                                    <span id="speed-value" class="text-xs font-bold text-terracotta-500 bg-terracotta-50 px-2 py-0.5 rounded">1.0x</span>
+                                </div>
+                                <input type="range" id="speed-slider" min="0.5" max="2.0" step="0.1" value="1.0" class="w-full py-2">
+                            </div>
+
+                            <!-- Format Selector -->
+                            <div>
+                                <label for="format-select" class="block text-sm font-semibold text-dark-800 mb-1">Định dạng Audio</label>
+                                <div class="relative">
+                                    <select id="format-select" class="w-full rounded-xl border border-cream-200 p-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-terracotta-500 focus:border-transparent text-dark-800 appearance-none bg-white">
+                                        <option value="mp3" selected>MP3</option>
+                                        <option value="wav">WAV</option>
+                                    </select>
+                                    <div class="pointer-events-none absolute inset-y-0 right-0 flex items-center px-2 text-gray-400">
+                                        <svg class="fill-current h-4 w-4" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20">
+                                            <path d="M9.293 12.95l.707.707L15.657 8l-1.414-1.414L10 10.828 5.757 6.586 4.343 8z"/>
+                                        </svg>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Action Buttons -->
+                        <div class="pt-2 flex space-x-3">
+                            <button id="btn-generate" class="flex-grow py-3 px-4 bg-terracotta-500 hover:bg-terracotta-600 text-white rounded-xl font-medium shadow-sm transition-all duration-200 flex items-center justify-center space-x-2">
+                                <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24" id="generate-icon">
+                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 11a7 7 0 01-7 7m0 0a7 7 0 01-7-7m7 7v4m0 0H8m4 0h4m-4-8a3 3 0 01-3-3V5a3 3 0 116 0v6a3 3 0 01-3 3z"></path>
+                                </svg>
+                                <span>Chuyển đổi giọng nói</span>
+                            </button>
+                            <button id="btn-stop" class="hidden py-3 px-6 bg-red-100 hover:bg-red-200 text-red-700 rounded-xl font-medium transition-colors duration-200 flex items-center justify-center space-x-2">
+                                <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 12a9 9 0 11-18 0 9 9 0 0118 0z"></path>
+                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 10a1 1 0 011-1h4a1 1 0 011 1v4a1 1 0 01-1 1H10a1 1 0 01-1-1v-4z"></path>
+                                </svg>
+                                <span>Dừng</span>
+                            </button>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Custom Audio Player Card (Result Section) -->
+                <div id="result-card" class="bg-white rounded-2xl p-6 shadow-sm border border-[#E7E1D7] premium-card hidden">
+                    <div class="flex items-center justify-between mb-4 pb-2 border-b border-cream-100">
+                        <h3 class="text-xl font-serif text-dark-800 font-semibold">Kết quả chuyển đổi</h3>
+                        <div class="flex items-center space-x-2">
+                            <!-- Equalizer Visualizer (Pure CSS) -->
+                            <div class="flex items-end h-6" id="audio-visualizer">
+                                <span class="bar"></span>
+                                <span class="bar"></span>
+                                <span class="bar"></span>
+                                <span class="bar"></span>
+                                <span class="bar"></span>
+                                <span class="bar"></span>
+                                <span class="bar"></span>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Custom Player Controls wrapper -->
+                    <div class="bg-cream-50 p-4 rounded-xl border border-cream-200 space-y-3">
+                        <!-- Playback status -->
+                        <div class="flex items-center justify-between">
+                            <span class="text-xs font-semibold text-gray-500 uppercase" id="player-status-label">Sẵn sàng phát</span>
+                            <span class="text-xs font-medium text-gray-400" id="generation-meta">Thời gian xử lý: 0.0s</span>
+                        </div>
+                        
+                        <!-- Mini Seekbar -->
+                        <div class="flex items-center space-x-3">
+                            <span class="text-xs font-semibold text-dark-800 w-8" id="time-current">0:00</span>
+                            <div class="flex-grow h-2 bg-cream-200 rounded-full cursor-pointer relative" id="seek-container">
+                                <div class="absolute top-0 left-0 h-full bg-terracotta-500 rounded-full" id="seek-progress" style="width: 0%"></div>
+                            </div>
+                            <span class="text-xs font-semibold text-dark-800 w-8 text-right" id="time-duration">0:00</span>
+                        </div>
+
+                        <!-- Audio element -->
+                        <audio id="main-audio-element" class="hidden"></audio>
+
+                        <!-- Controls -->
+                        <div class="flex items-center justify-between pt-1">
+                            <button id="btn-player-play" class="p-3 bg-terracotta-500 hover:bg-terracotta-600 text-white rounded-full transition-transform transform active:scale-95 duration-100 shadow-md">
+                                <svg class="w-5 h-5" fill="currentColor" viewBox="0 0 20 20" id="player-play-icon">
+                                    <path fill-rule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zM9.555 7.168A1 1 0 008 8v4a1 1 0 001.555.832l3-2a1 1 0 000-1.664l-3-2z" clip-rule="evenodd"></path>
+                                </svg>
+                            </button>
+
+                            <div class="flex items-center space-x-2">
+                                <button id="btn-player-mute" class="p-2 text-gray-500 hover:text-dark-800 transition-colors">
+                                    <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24" id="volume-icon">
+                                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15.536 8.464a5 5 0 010 7.072m2.828-9.9a9 9 0 010 12.728M5.586 15H4a1 1 0 01-1-1v-4a1 1 0 011-1h1.586l4.707-4.707C10.923 3.663 12 4.109 12 5v14c0 .891-1.077 1.337-1.707.707L5.586 15z"></path>
+                                    </svg>
+                                </button>
+                                
+                                <a id="btn-player-download" href="#" download class="inline-flex items-center space-x-1.5 px-3 py-2 bg-cream-200 hover:bg-cream-300 text-dark-800 text-xs font-semibold rounded-lg transition-colors duration-200 border border-cream-300">
+                                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"></path>
+                                    </svg>
+                                    <span>Tải xuống Audio</span>
+                                </a>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </section>
+            
+            <!-- Right Side: Navigation Tabs + Tabs Content (lg:span-7 hoặc span-6) -->
+            <section class="lg:col-span-6 space-y-6">
+                <!-- Navigation Tabs Container -->
+                <div class="bg-white rounded-2xl p-2 shadow-sm border border-[#E7E1D7] flex space-x-1">
+                    <button class="flex-grow py-2.5 text-sm font-semibold text-gray-500 rounded-xl hover:text-dark-800 hover:bg-cream-50 transition-all duration-200 active cursor-pointer nav-tab" data-tab="tab-speakers">
+                        Quản lý giọng nói
+                    </button>
+                    <button class="flex-grow py-2.5 text-sm font-semibold text-gray-500 rounded-xl hover:text-dark-800 hover:bg-cream-50 transition-all duration-200 cursor-pointer nav-tab" data-tab="tab-settings">
+                        Cấu hình
+                    </button>
+                    <button class="flex-grow py-2.5 text-sm font-semibold text-gray-500 rounded-xl hover:text-dark-800 hover:bg-cream-50 transition-all duration-200 cursor-pointer nav-tab" data-tab="tab-stats">
+                        Trạng thái & Stats
+                    </button>
+                </div>
+
+                <!-- Tab 1: Speakers Management -->
+                <div id="tab-speakers" class="tab-content space-y-6">
+                    <!-- Upload Speaker -->
+                    <div class="bg-white rounded-2xl p-6 shadow-sm border border-[#E7E1D7] premium-card">
+                        <h3 class="text-xl font-serif text-dark-800 font-semibold mb-3">Tải lên Giọng nói tham chiếu mới</h3>
+                        
+                        <!-- Drag Drop Zone -->
+                        <div id="drop-zone" class="upload-zone rounded-xl p-8 text-center cursor-pointer hover:bg-terracotta-50/20 hover:border-terracotta-500 transition-all duration-200">
+                            <input type="file" id="speaker-file-input" class="hidden" accept=".wav,.mp3">
+                            <div class="flex flex-col items-center space-y-2">
+                                <div class="bg-cream-100 text-terracotta-500 p-3 rounded-full">
+                                    <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M7 16a4 4 0 01-.88-7.903A5 5 0 1115.9 6L16 6a5 5 0 011 9.9M15 13l-3-3m0 0l-3 3m3-3v12"></path>
+                                    </svg>
+                                </div>
+                                <p class="text-sm font-medium text-dark-800">
+                                    Kéo & thả file audio vào đây, hoặc <span class="text-terracotta-500 font-semibold hover:underline">chọn từ thiết bị</span>
+                                </p>
+                                <p class="text-xs text-gray-400">
+                                    Chấp nhận WAV hoặc MP3. Kích thước tối đa 10MB.
+                                </p>
+                            </div>
+                        </div>
+
+                        <!-- Upload progress container (Hidden by default) -->
+                        <div id="upload-progress-container" class="mt-4 bg-cream-50 p-4 rounded-xl border border-cream-200 hidden">
+                            <div class="flex justify-between items-center mb-1">
+                                <span class="text-xs font-semibold text-dark-800" id="upload-filename">speaker.wav</span>
+                                <span class="text-xs font-bold text-terracotta-500" id="upload-percent">0%</span>
+                            </div>
+                            <div class="w-full bg-cream-200 rounded-full h-1.5 overflow-hidden">
+                                <div id="upload-progress-bar" class="bg-terracotta-500 h-full w-0 transition-all duration-100"></div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Speaker List -->
+                    <div class="bg-white rounded-2xl p-6 shadow-sm border border-[#E7E1D7] premium-card">
+                        <div class="flex items-center justify-between mb-4 pb-2 border-b border-cream-100">
+                            <h3 class="text-xl font-serif text-dark-800 font-semibold">Danh sách Giọng nói</h3>
+                            <span class="text-xs text-gray-400" id="speaker-count-label">0 giọng</span>
+                        </div>
+                        
+                        <div id="speakers-list" class="space-y-3 max-h-[400px] overflow-y-auto pr-1">
+                            <!-- Loaded via Javascript -->
+                            <div class="text-center py-6 text-sm text-gray-400">Đang tải danh sách giọng nói...</div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Tab 2: Settings -->
+                <div id="tab-settings" class="tab-content space-y-6 hidden">
+                    <div class="bg-white rounded-2xl p-6 shadow-sm border border-[#E7E1D7] premium-card">
+                        <h3 class="text-xl font-serif text-dark-800 font-semibold mb-4 pb-2 border-b border-cream-100">Cài đặt Service</h3>
+                        
+                        <form id="config-form" class="space-y-4">
+                            <!-- Max concurrent requests -->
+                            <div>
+                                <label for="config-max-concurrent" class="block text-sm font-semibold text-dark-800 mb-1">Số lượng Requests song song tối đa (Max Concurrent)</label>
+                                <input type="number" id="config-max-concurrent" min="1" max="20" class="w-full rounded-xl border border-cream-200 p-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-terracotta-500 focus:border-transparent text-dark-800">
+                                <p class="text-xs text-gray-400 mt-0.5">Giới hạn số request suy luận chạy song song để tránh vắt kiệt CPU/GPU.</p>
+                            </div>
+
+                            <!-- Max Text Length -->
+                            <div>
+                                <label for="config-max-text" class="block text-sm font-semibold text-dark-800 mb-1">Số ký tự văn bản tối đa (Max Text Length)</label>
+                                <input type="number" id="config-max-text" min="10" max="10000" class="w-full rounded-xl border border-cream-200 p-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-terracotta-500 focus:border-transparent text-dark-800">
+                                <p class="text-xs text-gray-400 mt-0.5">Giới hạn độ dài văn bản của mỗi request (Khuyên dùng: 1000).</p>
+                            </div>
+
+                            <!-- Request Timeout -->
+                            <div>
+                                <label for="config-timeout" class="block text-sm font-semibold text-dark-800 mb-1">Request Timeout (giây)</label>
+                                <input type="number" id="config-timeout" min="10" max="600" class="w-full rounded-xl border border-cream-200 p-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-terracotta-500 focus:border-transparent text-dark-800">
+                                <p class="text-xs text-gray-400 mt-0.5">Hủy request nếu việc tạo audio mất quá nhiều thời gian.</p>
+                            </div>
+
+                            <!-- Default Format & Speed -->
+                            <div class="grid grid-cols-2 gap-4">
+                                <div>
+                                    <label for="config-format" class="block text-sm font-semibold text-dark-800 mb-1">Định dạng mặc định</label>
+                                    <select id="config-format" class="w-full rounded-xl border border-cream-200 p-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-terracotta-500 focus:border-transparent text-dark-800 appearance-none bg-white">
+                                        <option value="mp3">MP3</option>
+                                        <option value="wav">WAV</option>
+                                    </select>
+                                </div>
+                                <div>
+                                    <label for="config-speed" class="block text-sm font-semibold text-dark-800 mb-1">Tốc độ mặc định</label>
+                                    <input type="number" id="config-speed" min="0.5" max="2.0" step="0.1" class="w-full rounded-xl border border-cream-200 p-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-terracotta-500 focus:border-transparent text-dark-800">
+                                </div>
+                            </div>
+
+                            <!-- Button Save Settings -->
+                            <div class="pt-2">
+                                <button type="submit" class="w-full py-2.5 px-4 bg-terracotta-500 hover:bg-terracotta-600 text-white rounded-xl font-medium shadow-sm transition-all duration-200 flex items-center justify-center space-x-2">
+                                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 7H5a2 2 0 00-2 2v9a2 2 0 002 2h14a2 2 0 002-2V9a2 2 0 00-2-2h-3m-1 4l-3 3m0 0l-3-3m3 3V4"></path>
+                                    </svg>
+                                    <span>Lưu cấu hình</span>
+                                </button>
+                            </div>
+                        </form>
+                    </div>
+                </div>
+
+                <!-- Tab 3: System Health & Stats -->
+                <div id="tab-stats" class="tab-content space-y-6 hidden">
+                    <!-- Status Cards Grid -->
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                        <!-- Model Loaded Card -->
+                        <div class="bg-white rounded-2xl p-4 shadow-sm border border-[#E7E1D7] flex items-center space-x-3">
+                            <div class="p-3 bg-green-50 text-green-600 rounded-xl" id="model-loaded-icon-bg">
+                                <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 7v10c0 2.21 3.582 4 8 4s8-1.79 8-4V7M4 7c0 2.21 3.582 4 8 4s8-1.79 8-4M4 7c0-2.21 3.582-4 8-4s8 1.79 8 4m0 5c0 2.21-3.582 4-8 4s-8-1.79-8-4"></path>
+                                </svg>
+                            </div>
+                            <div>
+                                <p class="text-xs font-semibold text-gray-400 uppercase">Trạng thái Model</p>
+                                <h4 class="text-lg font-bold text-dark-800" id="stat-model-status">Đang tải...</h4>
+                            </div>
+                        </div>
+
+                        <!-- Device Card -->
+                        <div class="bg-white rounded-2xl p-4 shadow-sm border border-[#E7E1D7] flex items-center space-x-3">
+                            <div class="p-3 bg-purple-50 text-purple-600 rounded-xl">
+                                <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 3v2m6-2v2M9 19v2m6-2v2M5 9H3m2 6H3m18-6h-2m2 6h-2M7 19h10a2 2 0 002-2V7a2 2 0 00-2-2H7a2 2 0 00-2 2v10a2 2 0 002 2zM9 9h6v6H9V9z"></path>
+                                </svg>
+                            </div>
+                            <div>
+                                <p class="text-xs font-semibold text-gray-400 uppercase">Thiết bị phần cứng</p>
+                                <h4 class="text-lg font-bold text-dark-800" id="stat-device">Đang tải...</h4>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Performance Stats Card -->
+                    <div class="bg-white rounded-2xl p-6 shadow-sm border border-[#E7E1D7] premium-card">
+                        <h3 class="text-xl font-serif text-dark-800 font-semibold mb-4 pb-2 border-b border-cream-100">Thống kê hoạt động</h3>
+                        
+                        <div class="grid grid-cols-1 sm:grid-cols-3 gap-6 text-center">
+                            <!-- Requests Today -->
+                            <div class="p-4 bg-cream-50 rounded-xl border border-cream-100">
+                                <p class="text-xs font-semibold text-gray-500 uppercase">Số lượt Synthesize hôm nay</p>
+                                <h5 class="text-3xl font-bold text-terracotta-500 mt-1" id="stat-requests-today">0</h5>
+                            </div>
+                            
+                            <!-- Avg Response Time -->
+                            <div class="p-4 bg-cream-50 rounded-xl border border-cream-100">
+                                <p class="text-xs font-semibold text-gray-500 uppercase">Thời gian xử lý trung bình</p>
+                                <h5 class="text-3xl font-bold text-terracotta-500 mt-1" id="stat-avg-time">0.0s</h5>
+                            </div>
+
+                            <!-- Total Speakers Saved -->
+                            <div class="p-4 bg-cream-50 rounded-xl border border-cream-100">
+                                <p class="text-xs font-semibold text-gray-500 uppercase">Tổng số Giọng đã lưu</p>
+                                <h5 class="text-3xl font-bold text-terracotta-500 mt-1" id="stat-total-speakers">0</h5>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </section>
+        </div>
+    </main>
+
+    <!-- Toast Notifications Container -->
+    <div id="toast-container" class="fixed top-20 right-4 z-50 flex flex-col space-y-2 w-full max-w-sm">
+        <!-- Managed dynamically by JS -->
+    </div>
+
+    <!-- Scripts -->
+    <script src="/js/api.js"></script>
+    <script src="/js/main.js"></script>
+</body>
+</html>

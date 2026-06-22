@@ -1,0 +1,13 @@
+{
+  "default_speaker": "default.wav",
+  "default_speed": 1.0,
+  "default_format": "mp3",
+  "max_text_length": 1000,
+  "max_concurrent": 5,
+  "default_sample_rate": 24000,
+  "cors_enabled": true,
+  "allowed_origins": [
+    "*"
+  ],
+  "request_timeout": 120
+}

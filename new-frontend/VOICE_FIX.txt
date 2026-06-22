@@ -1,0 +1,114 @@
+// Fix: Add Web Speech Recognition for STT (Browser-based)
+// Thêm vào App.tsx sau phần import
+
+import { useState, useEffect, useRef } from 'react'
+import ReactMarkdown from 'react-markdown'
+import remarkGfm from 'remark-gfm'
+import { useAudioPlayer } from './hooks/useAudioPlayer'
+import { synthesizeSpeech, checkAudioConfig } from './services/audioService'
+
+// ... existing code ...
+
+// THÊM CODE NÀY vào trong function App() sau phần khai báo states:
+
+// Web Speech Recognition for STT (Browser-based)
+const [recognition, setRecognition] = useState<any>(null)
+const [isListening, setIsListening] = useState(false)
+
+useEffect(() => {
+  const SpeechRecognition = (window as any).SpeechRecognition || (window as any).webkitSpeechRecognition
+  if (!SpeechRecognition) {
+    console.warn('Browser không hỗ trợ Web Speech Recognition')
+    return
+  }
+
+  const rec = new SpeechRecognition()
+  rec.continuous = false
+  rec.lang = 'en-US' // Change to 'vi-VN' for Vietnamese
+  rec.interimResults = false
+  rec.maxAlternatives = 1
+
+  rec.onstart = () => {
+    setIsListening(true)
+    setStatus('listening')
+  }
+
+  rec.onresult = async (event: any) => {
+    const transcript = event.results[0][0].transcript
+    console.log('Recognized:', transcript)
+
+    if (transcript && transcript.trim()) {
+      setInputText(transcript)
+      // Auto send
+      setStatus('thinking')
+      await sendMessage(transcript)
+    } else {
+      setCurrentResponse('Could not hear you clearly, please try again.')
+      setStatus('idle')
+    }
+  }
+
+  rec.onerror = (event: any) => {
+    console.error('Speech recognition error:', event.error)
+    setIsListening(false)
+    setStatus('idle')
+
+    if (event.error === 'not-allowed') {
+      alert('Microphone permission denied. Please allow microphone access in browser settings.')
+    }
+  }
+
+  rec.onend = () => {
+    setIsListening(false)
+  }
+
+  setRecognition(rec)
+}, [])
+
+// SỬA HÀM handleVoiceInput thành:
+const handleVoiceInput = () => {
+  if (!recognition) {
+    alert('Your browser does not support voice recognition. Please use Chrome or Edge.')
+    return
+  }
+
+  if (isListening) {
+    recognition.stop()
+  } else {
+    try {
+      recognition.start()
+    } catch (error: any) {
+      if (error.name === 'InvalidStateError') {
+        recognition.stop()
+        setTimeout(() => recognition.start(), 100)
+      }
+    }
+  }
+}
+
+// SỬA MIC BUTTON thành:
+<button
+  type="button"
+  onClick={handleVoiceInput}
+  onMouseEnter={() => setShowTooltip(true)}
+  onMouseLeave={() => setShowTooltip(false)}
+  disabled={status === 'thinking' || status === 'speaking'}
+  className={`p-3 rounded-xl transition-all duration-300 disabled:opacity-50 disabled:cursor-not-allowed ${
+    isListening
+      ? 'bg-red-500/10 text-red-400 hover:bg-red-500/20 animate-pulse'
+      : 'text-slate-400 hover:text-slate-200 hover:bg-slate-800'
+  }`}
+>
+  {/* mic icon */}
+</button>
+
+// SỬA TOOLTIP thành:
+{showTooltip && (
+  <div className="...">
+    {isListening
+      ? 'Click to stop listening'
+      : recognition
+      ? 'Click to speak (English)'
+      : 'Browser does not support voice input'}
+  </div>
+)}

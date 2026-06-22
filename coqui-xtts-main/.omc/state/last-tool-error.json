@@ -1,0 +1,7 @@
+{
+  "tool_name": "Bash",
+  "tool_input_preview": "{\"command\":\"sleep 5 && curl -s http://localhost:8020/health\",\"description\":\"Wait and check Coqui service health\"}",
+  "error": "Exit code 7",
+  "timestamp": "2026-06-22T05:24:54.406Z",
+  "retry_count": 1
+}

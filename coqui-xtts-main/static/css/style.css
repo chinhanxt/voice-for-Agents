@@ -1,0 +1,173 @@
+/* Custom stylesheet for Coqui XTTS Control Panel */
+
+:root {
+    --primary: #C4612F;
+    --primary-hover: #A84E22;
+    --bg-color: #F7F4EF;
+    --surface-color: #FFFFFF;
+    --text-color: #1F2421;
+    --border-color: #E7E1D7;
+}
+
+body {
+    font-family: 'Inter', sans-serif;
+    background-color: var(--bg-color);
+    color: var(--text-color);
+    transition: background-color 0.3s ease;
+}
+
+/* Typography styles */
+h1, h2, h3, h4, .font-serif {
+    font-family: 'Playfair Display', serif;
+}
+
+/* Custom Scrollbar */
+::-webkit-scrollbar {
+    width: 6px;
+    height: 6px;
+}
+::-webkit-scrollbar-track {
+    background: transparent;
+}
+::-webkit-scrollbar-thumb {
+    background: #D7CEBF;
+    border-radius: 4px;
+}
+::-webkit-scrollbar-thumb:hover {
+    background: #C4612F;
+}
+
+/* Active Navigation Tabs styling */
+.nav-tab {
+    position: relative;
+    transition: all 0.2s ease-in-out;
+}
+.nav-tab::after {
+    content: '';
+    position: absolute;
+    bottom: -2px;
+    left: 0;
+    width: 0;
+    height: 2px;
+    background-color: var(--primary);
+    transition: width 0.2s ease;
+}
+.nav-tab.active {
+    color: var(--primary);
+}
+.nav-tab.active::after {
+    width: 100%;
+}
+
+/* Custom Range Slider Styling */
+input[type="range"] {
+    -webkit-appearance: none;
+    appearance: none;
+    background: #E7E1D7;
+    height: 6px;
+    border-radius: 3px;
+    outline: none;
+}
+input[type="range"]::-webkit-slider-thumb {
+    -webkit-appearance: none;
+    appearance: none;
+    width: 18px;
+    height: 18px;
+    border-radius: 50%;
+    background: var(--primary);
+    cursor: pointer;
+    transition: transform 0.1s ease, background 0.1s ease;
+}
+input[type="range"]::-webkit-slider-thumb:hover {
+    transform: scale(1.2);
+    background: var(--primary-hover);
+}
+
+/* Glassmorphism/Premium Cards styling */
+.premium-card {
+    background: rgba(255, 255, 255, 0.85);
+    backdrop-filter: blur(10px);
+    border: 1px solid rgba(231, 225, 215, 0.7);
+    transition: transform 0.2s ease, box-shadow 0.2s ease;
+}
+.premium-card:hover {
+    box-shadow: 0 10px 25px -5px rgba(196, 97, 47, 0.08), 0 8px 10px -6px rgba(196, 97, 47, 0.08);
+}
+
+/* Drag and drop upload zone styling */
+.upload-zone {
+    border: 2px dashed #D7CEBF;
+    transition: all 0.2s ease;
+}
+.upload-zone.dragover {
+    border-color: var(--primary);
+    background-color: rgba(196, 97, 47, 0.05);
+}
+
+/* Toast animations */
+@keyframes slideInRight {
+    from {
+        transform: translateX(100%);
+        opacity: 0;
+    }
+    to {
+        transform: translateX(0);
+        opacity: 1;
+    }
+}
+@keyframes fadeOut {
+    from {
+        opacity: 1;
+    }
+    to {
+        opacity: 0;
+    }
+}
+.toast-enter {
+    animation: slideInRight 0.3s forwards cubic-bezier(0.16, 1, 0.3, 1);
+}
+.toast-exit {
+    animation: fadeOut 0.3s forwards ease-in-out;
+}
+
+/* Shimmer loading effect */
+.shimmer {
+    background: linear-gradient(90deg, #F7F4EF 25%, #E7E1D7 50%, #F7F4EF 75%);
+    background-size: 200% 100%;
+    animation: loading-shimmer 1.5s infinite;
+}
+@keyframes loading-shimmer {
+    0% { background-position: 200% 0; }
+    100% { background-position: -200% 0; }
+}
+
+/* Custom Audio Player */
+.audio-player-container {
+    background: #FDFDFB;
+    border: 1px solid #E7E1D7;
+}
+
+/* Waveform Visualizer (CSS purely) */
+.bar {
+    width: 3px;
+    height: 4px;
+    background-color: var(--primary);
+    border-radius: 1px;
+    margin: 0 1px;
+    display: inline-block;
+    transition: height 0.1s ease;
+}
+.bar.animating {
+    animation: bounce 0.8s infinite alternate ease-in-out;
+}
+.bar:nth-child(2) { animation-delay: 0.1s; }
+.bar:nth-child(3) { animation-delay: 0.2s; }
+.bar:nth-child(4) { animation-delay: 0.3s; }
+.bar:nth-child(5) { animation-delay: 0.4s; }
+.bar:nth-child(6) { animation-delay: 0.5s; }
+.bar:nth-child(7) { animation-delay: 0.6s; }
+
+@keyframes bounce {
+    from { height: 4px; }
+    to { height: 28px; }
+}

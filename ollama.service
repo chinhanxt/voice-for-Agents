@@ -1,0 +1,17 @@
+[Unit]
+Description=Ollama Service
+After=network-online.target
+
+[Service]
+ExecStart=/usr/local/bin/ollama serve
+User=chinhan
+Group=chinhan
+Restart=always
+RestartSec=3
+Environment="PATH=/home/chinhan/.nvm/versions/node/v24.14.1/bin:/home/chinhan/.npm-global/bin:/home/chinhan/.local/bin:/home/chinhan/.local/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin:/usr/games:/usr/local/games:/snap/bin:/snap/bin"
+Environment="OLLAMA_HOST=0.0.0.0:11435"
+Environment="OLLAMA_MODELS=/home/chinhan/.ollama/models"
+Environment="TMPDIR=/home/chinhan/.ollama/tmp"
+
+[Install]
+WantedBy=default.target

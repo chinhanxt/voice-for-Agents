@@ -1,0 +1,499 @@
+{
+  "version": "1.0.0",
+  "lastScanned": 1782048463754,
+  "projectRoot": "/home/chinhan/Downloads/open-webui-main",
+  "techStack": {
+    "languages": [
+      {
+        "name": "JavaScript/TypeScript",
+        "version": ">=18.13.0 <=22.x.x",
+        "confidence": "high",
+        "markers": [
+          "package.json"
+        ]
+      },
+      {
+        "name": "TypeScript",
+        "version": null,
+        "confidence": "high",
+        "markers": [
+          "tsconfig.json"
+        ]
+      },
+      {
+        "name": "Python",
+        "version": null,
+        "confidence": "high",
+        "markers": [
+          "pyproject.toml"
+        ]
+      },
+      {
+        "name": "C/C++",
+        "version": null,
+        "confidence": "high",
+        "markers": [
+          "Makefile"
+        ]
+      }
+    ],
+    "frameworks": [
+      {
+        "name": "@sveltejs/kit",
+        "version": "2.5.27",
+        "category": "fullstack"
+      },
+      {
+        "name": "cypress",
+        "version": "13.15.0",
+        "category": "testing"
+      },
+      {
+        "name": "svelte",
+        "version": "5.53.10",
+        "category": "frontend"
+      },
+      {
+        "name": "vite",
+        "version": "5.4.21",
+        "category": "build"
+      },
+      {
+        "name": "vitest",
+        "version": "1.6.1",
+        "category": "testing"
+      },
+      {
+        "name": "fastapi",
+        "version": null,
+        "category": "backend"
+      },
+      {
+        "name": "pytest",
+        "version": null,
+        "category": "testing"
+      }
+    ],
+    "packageManager": "npm",
+    "runtime": "Node.js 18.13.022.x.x"
+  },
+  "build": {
+    "buildCommand": "npm run build",
+    "testCommand": "make test",
+    "lintCommand": "npm run lint",
+    "devCommand": "npm run dev",
+    "scripts": {
+      "dev": "npm run pyodide:fetch && vite dev --host",
+      "dev:5050": "npm run pyodide:fetch && vite dev --port 5050",
+      "build": "npm run pyodide:fetch && vite build",
+      "build:watch": "npm run pyodide:fetch && vite build --watch",
+      "preview": "vite preview",
+      "check": "svelte-kit sync && svelte-check --tsconfig ./tsconfig.json",
+      "check:watch": "svelte-kit sync && svelte-check --tsconfig ./tsconfig.json --watch",
+      "lint": "npm run lint:frontend ; npm run lint:types ; npm run lint:backend",
+      "lint:frontend": "eslint . --fix",
+      "lint:types": "npm run check",
+      "lint:backend": "pylint backend/",
+      "format": "prettier --plugin-search-dir --write \"**/*.{js,ts,svelte,css,md,html,json}\"",
+      "format:backend": "ruff format . --exclude .venv --exclude venv",
+      "i18n:parse": "i18next --config i18next-parser.config.ts && prettier --write \"src/lib/i18n/**/*.{js,json}\"",
+      "cy:open": "cypress open",
+      "test:frontend": "vitest --passWithNoTests",
+      "pyodide:fetch": "node scripts/prepare-pyodide.js"
+    }
+  },
+  "conventions": {
+    "namingStyle": null,
+    "importStyle": null,
+    "testPattern": null,
+    "fileOrganization": null
+  },
+  "structure": {
+    "isMonorepo": false,
+    "workspaces": [],
+    "mainDirectories": [
+      "docs",
+      "scripts",
+      "src",
+      "static",
+      "test"
+    ],
+    "gitBranches": null
+  },
+  "customNotes": [],
+  "directoryMap": {
+    "backend": {
+      "path": "backend",
+      "purpose": null,
+      "fileCount": 7,
+      "lastAccessed": 1782048463732,
+      "keyFiles": [
+        "dev.sh",
+        "requirements-min.txt",
+        "requirements.txt",
+        "start.sh",
+        "start_windows.bat"
+      ]
+    },
+    "docs": {
+      "path": "docs",
+      "purpose": "Documentation",
+      "fileCount": 1,
+      "lastAccessed": 1782048463733,
+      "keyFiles": [
+        "SECURITY.md"
+      ]
+    },
+    "new-frontend": {
+      "path": "new-frontend",
+      "purpose": null,
+      "fileCount": 13,
+      "lastAccessed": 1782048463739,
+      "keyFiles": [
+        "README.md",
+        "eslint.config.js",
+        "index.html",
+        "package-lock.json",
+        "package.json"
+      ]
+    },
+    "ollama_v0.1.48": {
+      "path": "ollama_v0.1.48",
+      "purpose": null,
+      "fileCount": 1,
+      "lastAccessed": 1782048463745,
+      "keyFiles": [
+        "ollama"
+      ]
+    },
+    "ollama_v0.3.4": {
+      "path": "ollama_v0.3.4",
+      "purpose": null,
+      "fileCount": 1,
+      "lastAccessed": 1782048463746,
+      "keyFiles": [
+        "ollama"
+      ]
+    },
+    "scripts": {
+      "path": "scripts",
+      "purpose": "Build/utility scripts",
+      "fileCount": 2,
+      "lastAccessed": 1782048463747,
+      "keyFiles": [
+        "generate-sbom.sh",
+        "prepare-pyodide.js"
+      ]
+    },
+    "src": {
+      "path": "src",
+      "purpose": "Source code",
+      "fileCount": 4,
+      "lastAccessed": 1782048463747,
+      "keyFiles": [
+        "app.css",
+        "app.d.ts",
+        "app.html",
+        "tailwind.css"
+      ]
+    },
+    "static": {
+      "path": "static",
+      "purpose": "Static files",
+      "fileCount": 9,
+      "lastAccessed": 1782048463747,
+      "keyFiles": [
+        "favicon.png",
+        "image-placeholder.png",
+        "manifest.json",
+        "marker-icon-2x.png",
+        "marker-icon.png"
+      ]
+    },
+    "test": {
+      "path": "test",
+      "purpose": "Test files",
+      "fileCount": 0,
+      "lastAccessed": 1782048463747,
+      "keyFiles": []
+    },
+    "tmp_ollama": {
+      "path": "tmp_ollama",
+      "purpose": null,
+      "fileCount": 0,
+      "lastAccessed": 1782048463748,
+      "keyFiles": []
+    },
+    "backend/data": {
+      "path": "backend/data",
+      "purpose": "Data files",
+      "fileCount": 1,
+      "lastAccessed": 1782048463749,
+      "keyFiles": [
+        "readme.txt"
+      ]
+    },
+    "new-frontend/dist": {
+      "path": "new-frontend/dist",
+      "purpose": "Distribution/build output",
+      "fileCount": 3,
+      "lastAccessed": 1782048463750,
+      "keyFiles": [
+        "favicon.svg",
+        "icons.svg",
+        "index.html"
+      ]
+    },
+    "new-frontend/node_modules": {
+      "path": "new-frontend/node_modules",
+      "purpose": "Dependencies",
+      "fileCount": 1,
+      "lastAccessed": 1782048463751,
+      "keyFiles": []
+    },
+    "new-frontend/public": {
+      "path": "new-frontend/public",
+      "purpose": "Public files",
+      "fileCount": 2,
+      "lastAccessed": 1782048463751,
+      "keyFiles": [
+        "favicon.svg",
+        "icons.svg"
+      ]
+    },
+    "src/lib": {
+      "path": "src/lib",
+      "purpose": "Library code",
+      "fileCount": 6,
+      "lastAccessed": 1782048463752,
+      "keyFiles": [
+        "constants.ts",
+        "dayjs.js",
+        "emoji-groups.json"
+      ]
+    },
+    "src/routes": {
+      "path": "src/routes",
+      "purpose": "Route handlers",
+      "fileCount": 3,
+      "lastAccessed": 1782048463752,
+      "keyFiles": [
+        "+error.svelte",
+        "+layout.js",
+        "+layout.svelte"
+      ]
+    },
+    "static/assets": {
+      "path": "static/assets",
+      "purpose": "Static assets",
+      "fileCount": 0,
+      "lastAccessed": 1782048463752,
+      "keyFiles": []
+    },
+    "tmp_ollama/bin": {
+      "path": "tmp_ollama/bin",
+      "purpose": "Executable scripts",
+      "fileCount": 1,
+      "lastAccessed": 1782048463752,
+      "keyFiles": [
+        "ollama"
+      ]
+    },
+    "tmp_ollama/lib": {
+      "path": "tmp_ollama/lib",
+      "purpose": "Library code",
+      "fileCount": 0,
+      "lastAccessed": 1782048463754,
+      "keyFiles": []
+    }
+  },
+  "hotPaths": [
+    {
+      "path": "new-frontend/src/App.tsx",
+      "accessCount": 61,
+      "lastAccessed": 1782105824076,
+      "type": "file"
+    },
+    {
+      "path": "new-frontend/src/hooks/useVoiceAssistant.ts",
+      "accessCount": 38,
+      "lastAccessed": 1782105846974,
+      "type": "file"
+    },
+    {
+      "path": "new-frontend/src/AdminPortal.tsx",
+      "accessCount": 10,
+      "lastAccessed": 1782062803336,
+      "type": "file"
+    },
+    {
+      "path": "new-frontend/src/services/audioService.ts",
+      "accessCount": 5,
+      "lastAccessed": 1782105853530,
+      "type": "file"
+    },
+    {
+      "path": "new-frontend/src/hooks/useAudioRecorder.ts",
+      "accessCount": 2,
+      "lastAccessed": 1782052649292,
+      "type": "file"
+    },
+    {
+      "path": "new-frontend/src/hooks/useAudioPlayer.ts",
+      "accessCount": 2,
+      "lastAccessed": 1782052649673,
+      "type": "file"
+    },
+    {
+      "path": "new-frontend/src/App_optimized.tsx",
+      "accessCount": 2,
+      "lastAccessed": 1782052650694,
+      "type": "file"
+    },
+    {
+      "path": "new-frontend/src/index.css",
+      "accessCount": 2,
+      "lastAccessed": 1782062583713,
+      "type": "file"
+    },
+    {
+      "path": "new-frontend/src/main.tsx",
+      "accessCount": 2,
+      "lastAccessed": 1782062590013,
+      "type": "file"
+    },
+    {
+      "path": "VOICE_SYSTEM_FINAL.md",
+      "accessCount": 2,
+      "lastAccessed": 1782108039072,
+      "type": "file"
+    },
+    {
+      "path": "new-frontend/.env",
+      "accessCount": 1,
+      "lastAccessed": 1782048567498,
+      "type": "file"
+    },
+    {
+      "path": "AUDIO_CONFIG_GUIDE.md",
+      "accessCount": 1,
+      "lastAccessed": 1782049593919,
+      "type": "file"
+    },
+    {
+      "path": "setup-audio.sh",
+      "accessCount": 1,
+      "lastAccessed": 1782049627706,
+      "type": "file"
+    },
+    {
+      "path": "quick-start.sh",
+      "accessCount": 1,
+      "lastAccessed": 1782049652116,
+      "type": "file"
+    },
+    {
+      "path": "README_AUDIO_SETUP.md",
+      "accessCount": 1,
+      "lastAccessed": 1782049694780,
+      "type": "file"
+    },
+    {
+      "path": "src/lib/apis/index.ts",
+      "accessCount": 1,
+      "lastAccessed": 1782052665327,
+      "type": "file"
+    },
+    {
+      "path": "new-frontend/package.json",
+      "accessCount": 1,
+      "lastAccessed": 1782062434137,
+      "type": "file"
+    },
+    {
+      "path": "new-frontend/src/contexts/UIContextProvider.tsx",
+      "accessCount": 1,
+      "lastAccessed": 1782062478813,
+      "type": "file"
+    },
+    {
+      "path": "new-frontend/src/components/FloatingChatWidget.tsx",
+      "accessCount": 1,
+      "lastAccessed": 1782062572277,
+      "type": "file"
+    },
+    {
+      "path": "new-frontend/src/components/AdminPortalWithContext.tsx",
+      "accessCount": 1,
+      "lastAccessed": 1782062739268,
+      "type": "file"
+    },
+    {
+      "path": "new-frontend/patch-admin-context.sh",
+      "accessCount": 1,
+      "lastAccessed": 1782062761028,
+      "type": "file"
+    },
+    {
+      "path": "VOICE_IN_APP_IMPLEMENTATION.md",
+      "accessCount": 1,
+      "lastAccessed": 1782062895781,
+      "type": "file"
+    },
+    {
+      "path": "TESTING_GUIDE.md",
+      "accessCount": 1,
+      "lastAccessed": 1782062976073,
+      "type": "file"
+    },
+    {
+      "path": "COMPLETION_REPORT.md",
+      "accessCount": 1,
+      "lastAccessed": 1782063049490,
+      "type": "file"
+    },
+    {
+      "path": "FIX_SPEED_AND_CONTEXT_REPORT.md",
+      "accessCount": 1,
+      "lastAccessed": 1782066007382,
+      "type": "file"
+    },
+    {
+      "path": "QUICK_TEST_GUIDE_FIXES.md",
+      "accessCount": 1,
+      "lastAccessed": 1782066065405,
+      "type": "file"
+    },
+    {
+      "path": "CRITICAL_BUG_FIX_HANGING.md",
+      "accessCount": 1,
+      "lastAccessed": 1782066677513,
+      "type": "file"
+    },
+    {
+      "path": "coqui-xtts-main/app.py",
+      "accessCount": 1,
+      "lastAccessed": 1782105823453,
+      "type": "file"
+    },
+    {
+      "path": "coqui-xtts-main/FRONTEND_PLAN.md",
+      "accessCount": 1,
+      "lastAccessed": 1782106644979,
+      "type": "file"
+    },
+    {
+      "path": "package.json",
+      "accessCount": 1,
+      "lastAccessed": 1782108039606,
+      "type": "file"
+    },
+    {
+      "path": "README.md",
+      "accessCount": 1,
+      "lastAccessed": 1782108076439,
+      "type": "file"
+    }
+  ],
+  "userDirectives": []
+}
